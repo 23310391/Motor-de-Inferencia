@@ -6,7 +6,7 @@ Aplicación web hecha con **Python, Streamlit y Plotly** que recibe una base de 
 2. **Encadenamiento hacia adelante:** parte de los hechos y dispara reglas hasta deducir todo lo posible o llegar a una meta.
 3. **Encadenamiento hacia atrás:** parte de una meta y busca qué hechos y reglas la demuestran.
 
-Todo está en un solo archivo: `tablero_semantico.py`.
+Todo está en un solo archivo: `tablero_semantico_v4.py`.
 
 ---
 
