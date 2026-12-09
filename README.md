@@ -6,7 +6,9 @@ Aplicación web hecha con **Python, Streamlit y Plotly** que recibe una base de 
 2. **Encadenamiento hacia adelante:** parte de los hechos y dispara reglas hasta deducir todo lo posible o llegar a una meta.
 3. **Encadenamiento hacia atrás:** parte de una meta y busca qué hechos y reglas la demuestran.
 
-Todo está en un solo archivo: `tablero_semantico_v4.py`.
+Además tiene una **interfaz de voz**: puedes dictar hechos, reglas y preguntas por el micrófono (voz → texto) y el sistema responde hablando (texto → voz).
+
+Todo está en un solo archivo: `tablero_semantico.py`.
 
 ---
 
@@ -21,6 +23,7 @@ Todo está en un solo archivo: `tablero_semantico_v4.py`.
 - [Método 1: tablero semántico](#método-1-tablero-semántico)
 - [Método 2: encadenamiento hacia adelante](#método-2-encadenamiento-hacia-adelante)
 - [Método 3: encadenamiento hacia atrás](#método-3-encadenamiento-hacia-atrás)
+- [Interfaz de voz](#interfaz-de-voz)
 - [Importar y exportar](#importar-y-exportar)
 - [Límites y limitaciones](#límites-y-limitaciones)
 - [Estructura del código](#estructura-del-código)
@@ -47,8 +50,12 @@ Texto en español → proposiciones simples (`p`, `q`, `r`…) → fórmulas con
 - Soporta bases con cientos o miles de reglas (estrategia «Eficiente», dibujo compacto).
 
 **Encadenamiento**
-- Hacia adelante: traza paso a paso y grafo de derivación.
+- Hacia adelante: traza paso a paso (con frases como «R2 se dispara porque p es V → q = V») y grafo de derivación.
 - Hacia atrás: árbol de búsqueda Y/O con lo demostrado en verde y lo no demostrable en rojo.
+
+**Voz**
+- Dictado por micrófono de hechos, reglas y preguntas, con comandos hablados («agrega…», «pregunta…», «qué se deduce», «lee las reglas»).
+- Respuestas habladas con la cadena de reglas que justifica el resultado, y un botón «🔊 Leer el resultado» en cada método.
 
 ---
 
@@ -62,8 +69,17 @@ Texto en español → proposiciones simples (`p`, `q`, `r`…) → fórmulas con
 | `streamlit` | Interfaz web |
 | `plotly` | Dibujo de los árboles y grafos |
 | `pandas` | Tablas de la interfaz |
+| `SpeechRecognition` | Voz → texto (reconoce lo que dices) |
+| `pyttsx3` | Texto → voz (el sistema habla, sin internet) |
 
-Probado con Streamlit 1.66. Necesitas internet solo para instalar las librerías (y, si descargas el árbol como HTML, para abrirlo, porque carga Plotly desde un CDN).
+Probado con Streamlit 1.66 y 1.68 (el dictado necesita Streamlit 1.40 o superior). Necesitas internet para instalar las librerías, para **reconocer la voz** (el reconocimiento usa el servicio gratuito Google Web Speech) y, si descargas el árbol como HTML, para abrirlo (carga Plotly desde un CDN).
+
+Para la voz también necesitas:
+- Un **micrófono** y un navegador moderno (Chrome, Edge o Firefox); el navegador te pedirá permiso para usarlo.
+- Una **voz en español** instalada en el sistema para pyttsx3. En Windows suelen venir *Microsoft Sabina* (es-MX) y *Helena* (es-ES); si no aparecen, instala el idioma en *Configuración → Hora e idioma → Voz*.
+- En **Linux**: `sudo apt install espeak-ng` (pyttsx3 lo usa como motor).
+
+> No hace falta instalar PyAudio: el micrófono lo graba el navegador.
 
 ---
 
@@ -114,8 +130,10 @@ pip install -r requirements.txt
 
 o, si prefieres hacerlo a mano:
 ```
-pip install streamlit plotly pandas
+pip install streamlit plotly pandas SpeechRecognition pyttsx3
 ```
+
+Si no instalas `SpeechRecognition` o `pyttsx3`, el resto de la aplicación funciona igual: sin el primero no puedes dictar (pero sí escribir los comandos) y sin el segundo la voz se genera con el navegador.
 
 > Si `pip` no logra conectarse a `pypi.org` («Failed to resolve»), el problema es de red: prueba otra conexión, desactiva VPN/proxy o revisa el DNS. Algunas redes escolares bloquean `pypi.org`.
 
@@ -173,7 +191,8 @@ python -m streamlit run tablero_semantico.py
 1. **Escribe o carga la base de conocimiento** en el cuadro de texto: una regla o hecho por línea. También puedes elegir un ejemplo en la barra lateral o importar un `.txt`.
 2. **Elige el método** con el selector «Método de inferencia».
 3. Si usas encadenamiento, escribe la **meta** (opcional hacia adelante, obligatoria hacia atrás).
-4. Revisa las secciones que aparecen en pantalla:
+4. Para usar la voz, abre el panel **🎤 Interfaz de voz** (ver [Interfaz de voz](#interfaz-de-voz)).
+5. Revisa las secciones que aparecen en pantalla:
    - **1. Átomos:** letra y significado de cada proposición.
    - **2. Reglas y fórmulas:** cada línea con su fórmula (`R1: p → q`).
    - **3 en adelante:** depende del método (ver abajo).
@@ -187,6 +206,7 @@ python -m streamlit run tablero_semantico.py
 | Estrategia del tablero | *Estándar* o *Eficiente* (solo para el tablero semántico). |
 | Dibujo de los árboles | *Automático*, *Cajas* o *Compacto*. |
 | Ancho por rama / Alto por nivel | Tamaño del dibujo en modo cajas. |
+| 🔊 Voz | Responder en voz alta, motor de voz, idioma, velocidad y voz instalada. |
 
 ### Ejemplos incluidos
 
@@ -281,7 +301,7 @@ Dirigido por los datos: parte de los hechos, dispara las reglas cuyas condicione
 **Qué verás**
 - **Hechos iniciales y reglas** en forma de fórmula y «en palabras».
 - **Resultado:** meta demostrada / no deducible, y un aviso de **contradicción** si se deduce un hecho y su contrario.
-- **Traza paso a paso:** reglas aplicables, regla disparada y hecho nuevo. Resolución de conflictos: se dispara la regla aplicable que aparece primero en la base.
+- **Traza paso a paso:** el orden en que se dispara cada regla, con la explicación («R2 se dispara porque p es V → q = V»), las reglas aplicables y el hecho nuevo. Resolución de conflictos: se dispara la regla aplicable que aparece primero en la base.
 - **Hechos deducidos** y de qué regla vienen.
 - **Grafo de derivación** (de izquierda a derecha): azul = hecho dado, verde = hecho deducido, naranja = meta, amarillo = regla disparada. Una casilla permite mostrar solo lo necesario para la meta.
 - **Cómo se llegó a la meta:** la derivación en texto, y un botón para descargar el informe `.txt`.
@@ -317,6 +337,61 @@ La meta es obligatoria; si está vacía, la aplicación te lo recuerda.
 
 `p` y `¬p` son hechos distintos. Lo que no se puede demostrar **no** se toma como falso.
 
+## Interfaz de voz
+
+Está en el panel **🎤 Interfaz de voz**, debajo del cuadro de reglas. Permite dictar reglas, hechos o preguntas y escuchar la respuesta.
+
+### Cómo dictar
+
+1. Pulsa el micrófono del panel y **permite el acceso** cuando el navegador lo pida.
+2. Habla con calma y vuelve a pulsar para terminar la grabación.
+3. El sistema transcribe lo que dijiste (se muestra en la conversación), ejecuta el comando y responde en voz alta.
+
+También puedes **escribir** el mismo comando en el cuadro «…o escribe lo que dirías». Sirve para probar sin micrófono.
+
+### Comandos
+
+| Dices | Qué hace |
+|---|---|
+| «**agrega** si llueve entonces me mojo» | Agrega la regla a la base. |
+| «**hecho** es de día» | Agrega el hecho a la base. |
+| «**pregunta** voy a trabajar» | Encadenamiento **hacia atrás**: dice si se puede demostrar y la cadena de reglas que lo justifica. Cambia la pantalla a ese método con la meta escrita. |
+| «**qué se deduce**» | Encadenamiento **hacia adelante**: dice qué reglas se disparan y qué se concluye. |
+| «**lee las reglas**» | Lee en voz alta las líneas de la base. |
+| «**ayuda**» | Dice qué comandos hay. |
+
+Si no empiezas con ningún comando, se usa el modo elegido en **«Si no digo ningún comando, quiero…»** (agregar, preguntar o deducir). Por ejemplo, con el modo *Preguntar*, basta decir «voy a trabajar».
+
+Las preguntas también aceptan negación («pregunta no voy a trabajar») y fórmulas como «es verdad que…», «puedo demostrar que…» o varias metas con «y».
+
+**Ejemplo de conversación** (con la base «Si es de día entonces voy a trabajar» y «Es de día»):
+
+> 🧑 pregunta voy a trabajar
+> 🤖 Sí, se puede demostrar que voy a trabajar. Por la regla 1: como es de día, entonces voy a trabajar. Los hechos en que se apoya son: es de día.
+
+Otros botones del panel:
+- **↩ Deshacer la última línea agregada:** quita lo último que agregaste por voz (útil si se transcribió mal).
+- **🔊 Repetir la última respuesta** y **🗑 Borrar la conversación**.
+
+Cada método tiene además un botón **«🔊 Leer el resultado en voz alta»**.
+
+### Opciones de voz (barra lateral)
+
+| Opción | Qué hace |
+|---|---|
+| Responder en voz alta | Activa o desactiva que el sistema hable después de cada comando. |
+| Motor de síntesis de voz | **pyttsx3** (Python, sin internet; usa las voces instaladas en tu sistema) o **Navegador** (Web Speech API; aparece un botón «🔊 Escuchar respuesta» porque algunos navegadores bloquean el audio automático). |
+| Idioma | Idioma del reconocimiento (`es-MX`, `es-ES`, `es-US`, `es-AR`, `en-US`) y de la voz del navegador. |
+| Velocidad de la voz | Palabras por minuto. |
+| Voz instalada | Voces que detecta pyttsx3 (las de español aparecen primero). |
+| 🔊 Probar voz | Reproduce una frase de prueba. |
+
+### Cómo funciona
+
+- **Voz → texto:** el navegador graba el audio (`st.audio_input`) y la librería **SpeechRecognition** lo transcribe con `recognize_google` (necesita internet).
+- **Texto → voz:** **pyttsx3** genera un archivo de audio con la voz del sistema y la página lo reproduce. Los textos largos se dividen en frases y se unen, porque algunos motores fallan con textos largos. La alternativa es la **Web Speech API** del navegador (`speechSynthesis`).
+- **Comandos:** el texto transcrito se interpreta con las mismas reglas del resto del programa («y», «o», «no», «si… entonces», «si y solo si»). Las respuestas se arman en español a partir del resultado del encadenamiento.
+
 ---
 
 ## Importar y exportar
@@ -344,6 +419,7 @@ No hay gravedad
 - **Tablas de la interfaz:** se muestran hasta 500 filas (el informe descargable incluye todo) y 1500 líneas de texto en pantalla.
 - **Lenguaje natural simple:** el análisis se basa en las palabras «y», «o», «no», «si», «entonces» y «si y solo si». No interpreta frases más complejas («a menos que», «solo si», etc.).
 - **Encadenamiento:** solo trabaja con hechos y reglas de la forma «condiciones → hecho». Las líneas con «o» sueltas o negaciones compuestas se ignoran (para esas, usa el tablero semántico). No hay suposición de mundo cerrado y no se preguntan hechos faltantes al usuario.
+- **Voz:** el reconocimiento depende de un servicio externo (Google Web Speech): necesita internet, puede fallar con ruido o frases muy largas y tiene un límite de uso. Lo dictado debe seguir las mismas reglas de escritura (sin signos: basta decir «si llueve entonces me mojo»). Dos frases dichas distinto («trabajar» y «trabajo») son átomos distintos.
 - **Contradicciones:** el encadenamiento hacia adelante se detiene al detectar un hecho y su contrario. Hacia atrás, una meta cuyo contrario es un hecho dado se considera no demostrable.
 
 ---
@@ -360,6 +436,7 @@ Todo está en `tablero_semantico.py`, organizado por secciones:
 | 3b. Salida en texto | Árbol `├──`/`└──` y resultado (`informe_texto`). |
 | 4. Visualización | Dibujos con Plotly: cajas y modo compacto. |
 | 4b. Encadenamiento | `BaseConocimiento`, `encadenar_adelante`, `encadenar_atras` y sus dibujos. |
+| 4c. Voz | `transcribir` (voz → texto), `sintetizar_pyttsx3` y `html_voz_navegador` (texto → voz), `interpretar_comando` y `procesar_comando` (comandos hablados y respuestas). |
 | 5. Interfaz Streamlit | `main`, `ui_tablero`, `ui_adelante`, `ui_atras`, ejemplos, importar/exportar. |
 
 Las fórmulas son tuplas: `('atomo', 'p')`, `('no', f)`, `('y', a, b)`, `('o', a, b)`, `('si', a, b)`, `('sii', a, b)`.
@@ -389,5 +466,12 @@ print(informe_texto(atomos, Tablero(formulas)))
 | `python` no se reconoce | Prueba con `py` en lugar de `python`. |
 | El árbol se ve cortado o muy ancho | Ajusta *Ancho por rama* y *Alto por nivel*, usa el dibujo *Compacto* o descarga el HTML. |
 | «El tablero superó los 20 000 nodos» | Hay demasiada combinatoria: usa la estrategia *Eficiente*, agrega hechos que cierren ramas o divide la base en partes. |
+| «Falta instalar SpeechRecognition» | `pip install SpeechRecognition` (con el entorno activo). Mientras tanto puedes escribir los comandos. |
+| «No pude conectar con el servicio de reconocimiento de voz» | El dictado necesita internet. Revisa la conexión. |
+| El micrófono no graba o no pide permiso | Permite el micrófono en el candado de la barra de direcciones del navegador y recarga la página. Usa `localhost` (no una IP) o HTTPS. |
+| «No te entendí» | Habla más cerca del micrófono y más despacio, o revisa el idioma en la barra lateral. |
+| El sistema habla con acento inglés o no habla | No hay voz en español instalada: elige otra en «Voz instalada» o instala una en el sistema (en Linux, `sudo apt install espeak-ng`). También puedes cambiar el motor a «Navegador». |
+| «pyttsx3 no pudo generar el audio» | Se usa la voz del navegador automáticamente. En Linux instala `espeak-ng`; en Windows revisa que haya voces instaladas. |
+| El audio no suena solo | Algunos navegadores bloquean el audio automático: pulsa el reproductor o el botón «🔊 Escuchar respuesta». |
 | Una frase aparece como dos átomos distintos | No está escrita igual (revisa palabras sobrantes o letras distintas). Acentos y mayúsculas no importan. |
 | «Falta «entonces» (o una coma)» | Una línea que empieza con «Si» necesita «entonces» o una coma que separe la condición de la conclusión. |

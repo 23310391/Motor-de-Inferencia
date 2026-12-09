@@ -1,3 +1,5 @@
-streamlit>=1.30
+streamlit>=1.40
 plotly>=5.18
 pandas>=2.0
+SpeechRecognition>=3.10
+pyttsx3>=2.90
